@@ -21,13 +21,6 @@ android {
         }
     }
 
-    sourceSets {
-        getByName("main") {
-            manifest.srcFile("AndroidManifest.xml")
-            java.setSrcDirs(listOf("."))
-        }
-    }
-
     buildTypes {
         debug {
             isMinifyEnabled = false
