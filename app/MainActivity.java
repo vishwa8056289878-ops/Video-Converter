@@ -289,7 +289,7 @@ public class MainActivity extends ComponentActivity {
         private void processIndex(JSONArray files, String configJson, int idx) {
             if (isCancelled) return;
             if (idx >= files.length()) {
-                sendEvent("onBatchComplete", "{"done":true}");
+                sendEvent("onBatchComplete", "{\"done\":true}");
                 return;
             }
             try {
