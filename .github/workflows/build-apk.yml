@@ -24,8 +24,13 @@ jobs:
         with:
           python-version: '3.11'
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+      - name: Accept Android SDK Licenses & Install API 35
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+            "platform-tools" \
+            "platforms;android-35" \
+            "build-tools;35.0.0"
 
       - name: Set up Gradle with Caching
         uses: gradle/actions/setup-gradle@v4
@@ -72,7 +77,7 @@ jobs:
           name: FastMediaConverter-debug-apk
           path: app/build/outputs/apk/debug/*.apk
 
-      - name: Upload Release APK (Unsigned)
+      - name: Upload Release APK
         uses: actions/upload-artifact@v4
         with:
           name: FastMediaConverter-release-apk
