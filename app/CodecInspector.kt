@@ -7,6 +7,7 @@ import android.os.Build
 import com.arthenica.ffmpegkit.FFmpegKitConfig
 import com.arthenica.ffmpegkit.FFprobeKit
 import org.json.JSONObject
+import java.util.Locale
 
 object CodecInspector {
 
@@ -27,7 +28,7 @@ object CodecInspector {
                 val isSoftware = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                     info.isSoftwareOnly
                 } else {
-                    val name = info.name.lowercase()
+                    val name = info.name.lowercase(Locale.ROOT)
                     name.startsWith("omx.google.") || name.startsWith("c2.android.")
                 }
                 if (isSoftware) continue
@@ -59,19 +60,22 @@ object CodecInspector {
             var aCodec = "none"
             var fps = "0"
 
-            info?.streams?.forEach { stream ->
-                when (stream.type) {
-                    "video" -> {
-                        if (vCodec == "unknown") {
-                            vCodec = stream.codec ?: "unknown"
-                            width = stream.width?.toInt() ?: 0
-                            height = stream.height?.toInt() ?: 0
-                            fps = parseFps(stream.averageFrameRate ?: stream.realFrameRate)
+            val streams = info?.streams
+            if (streams != null) {
+                for (stream in streams) {
+                    when (stream.type) {
+                        "video" -> {
+                            if (vCodec == "unknown") {
+                                vCodec = stream.codec ?: "unknown"
+                                width = stream.width?.toInt() ?: 0
+                                height = stream.height?.toInt() ?: 0
+                                fps = parseFps(stream.averageFrameRate ?: stream.realFrameRate)
+                            }
                         }
-                    }
-                    "audio" -> {
-                        if (aCodec == "none") {
-                            aCodec = stream.codec ?: "unknown"
+                        "audio" -> {
+                            if (aCodec == "none") {
+                                aCodec = stream.codec ?: "unknown"
+                            }
                         }
                     }
                 }
@@ -97,7 +101,7 @@ object CodecInspector {
             val parts = raw.split("/")
             val num = parts.getOrNull(0)?.toDoubleOrNull() ?: 0.0
             val den = parts.getOrNull(1)?.toDoubleOrNull() ?: 1.0
-            if (den > 0) String.format("%.2f", num / den) else "0"
+            if (den > 0) String.format(Locale.US, "%.2f", num / den) else "0"
         } else {
             raw
         }
