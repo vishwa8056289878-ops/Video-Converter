@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <title>FastMedia Converter</title>
+  <style>
+    :root {
+      --bg: #0f1117;
+      --surface: #181c26;
+      --surface-2: #222838;
+      --primary: #6c9eff;
+      --primary-ink: #071530;
+      --accent: #38e59d;
+      --danger: #ff6b6b;
+      --text: #eef2ff;
+      --muted: #98a2b3;
+      --border: #2c3447;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, Roboto, sans-serif; }
+    body { margin: 0; padding: 16px; background: var(--bg); color: var(--text); }
+    h1 { font-size: 20px; margin: 0 0 4px; display: flex; align-items: center; justify-content: space-between; }
+    .sub { font-size: 12px; color: var(--muted); margin-bottom: 14px; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 14px; margin-bottom: 14px; }
+    .btn {
+      width: 100%; border: none; border-radius: 12px; padding: 13px 16px;
+      font-size: 15px; font-weight: 600; cursor: pointer;
+    }
+    .btn-primary { background: var(--primary); color: var(--primary-ink); }
+    .btn-danger { background: var(--danger); color: #fff; margin-top: 10px; }
+    .btn:disabled { opacity: 0.45; }
+    .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+    .chip {
+      padding: 8px 12px; border-radius: 999px; font-size: 12px; font-weight: 600;
+      background: var(--surface-2); border: 1px solid var(--border); color: var(--text); cursor: pointer;
+    }
+    .chip.active { background: var(--primary); color: var(--primary-ink); border-color: var(--primary); }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+    label { display: block; font-size: 11px; color: var(--muted); margin-bottom: 4px; text-transform: uppercase; letter-spacing: .5px; }
+    select, input[type="range"] {
+      width: 100%; background: var(--surface-2); color: var(--text);
+      border: 1px solid var(--border); border-radius: 10px; padding: 10px; font-size: 13px;
+    }
+    .file-item { background: var(--surface-2); border-radius: 12px; padding: 10px; margin-top: 8px; font-size: 12px; }
+    .file-name { font-weight: 600; word-break: break-all; margin-bottom: 4px; }
+    .meta { color: var(--muted); line-height: 1.5; }
+    .hw-badge { font-size: 11px; padding: 3px 8px; border-radius: 999px; background: #14362a; color: var(--accent); }
+    .progress-wrap { height: 10px; background: var(--surface-2); border-radius: 999px; overflow: hidden; margin: 10px 0; }
+    .progress-bar { height: 100%; width: 0%; background: linear-gradient(90deg, var(--primary), var(--accent)); transition: width .25s ease; }
+    .stats { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); }
+    .hidden { display: none; }
+    .log { font-size: 12px; color: var(--accent); margin-top: 8px; word-break: break-word; }
+    .err { color: var(--danger); }
+  </style>
+</head>
+<body>
+  <h1>FastMedia Converter <span id="hwBadge" class="hw-badge">Detecting HW...</span></h1>
+  <div class="sub">Offline conversion • Hardware-first MediaCodec + FFmpeg fallback • Saves to Movies/ConvertedVideos</div>
+
+  <div class="card">
+    <button class="btn btn-primary" id="pickBtn">Select Video(s)</button>
+    <div id="fileList"></div>
+  </div>
+
+  <div class="card">
+    <label>Quick Presets</label>
+    <div class="meta" style="margin-top:6px">Auto uses the phone's hardware encoder for supported MP4 jobs. Remux changes the container without re-encoding and is the fastest option when the codecs are already compatible.</div>
+    <div class="chips" id="presetChips">
+      <div class="chip active" data-preset="fast_mp4">Fast Compatibility MP4</div>
+      <div class="chip" data-preset="hevc">High Efficiency HEVC</div>
+      <div class="chip" data-preset="remux">Remux Only - Instant</div>
+      <div class="chip" data-preset="custom">Custom</div>
+    </div>
+
+    <div id="customControls">
+      <div class="grid">
+        <div>
+          <label>Output Format</label>
+          <select id="format">
+            <option value="mp4">MP4</option>
+            <option value="mkv">MKV</option>
+            <option value="webm">WebM</option>
+            <option value="mov">MOV</option>
+            <option value="avi">AVI</option>
+            <option value="flv">FLV</option>
+            <option value="ts">TS</option>
+            <option value="3gp">3GP</option>
+            <option value="m4v">M4V</option>
+          </select>
+        </div>
+        <div>
+          <label>Encoding Engine</label>
+          <select id="engine">
+            <option value="auto">Auto (Hardware Preferred)</option>
+            <option value="hardware">Hardware Only</option>
+            <option value="software">Software (FFmpeg)</option>
+          </select>
+        </div>
+        <div>
+          <label>Video Codec</label>
+          <select id="videoCodec">
+            <option value="h264">H.264 (AVC)</option>
+            <option value="hevc">H.265 (HEVC)</option>
+            <option value="vp9">VP9</option>
+            <option value="av1">AV1</option>
+            <option value="mpeg4">MPEG-4</option>
+            <option value="prores">ProRes</option>
+          </select>
+        </div>
+        <div>
+          <label>Resolution</label>
+          <select id="resolution">
+            <option value="original">Original</option>
+            <option value="4k">4K (2160p)</option>
+            <option value="1080p">1080p</option>
+            <option value="720p">720p</option>
+            <option value="480p">480p</option>
+          </select>
+        </div>
+        <div>
+          <label>Framerate</label>
+          <select id="fps">
+            <option value="original">Original</option>
+            <option value="60">60 fps</option>
+            <option value="30">30 fps</option>
+            <option value="24">24 fps</option>
+          </select>
+        </div>
+        <div>
+          <label>Rate Control</label>
+          <select id="rateMode">
+            <option value="bitrate">Target Bitrate (kbps)</option>
+            <option value="crf">CRF Quality (Software)</option>
+          </select>
+        </div>
+      </div>
+
+      <div style="margin-top:12px" id="bitrateBox">
+        <label>Video Bitrate: <span id="bitrateVal">4000</span> kbps</label>
+        <input type="range" id="bitrateKbps" min="500" max="25000" step="250" value="4000" />
+      </div>
+
+      <div style="margin-top:12px" id="crfBox" class="hidden">
+        <label>CRF Quality (Lower = Better): <span id="crfVal">23</span></label>
+        <input type="range" id="crf" min="16" max="36" step="1" value="23" />
+      </div>
+
+      <div class="grid">
+        <div>
+          <label>Audio Codec</label>
+          <select id="audioCodec">
+            <option value="aac">AAC</option>
+            <option value="opus">Opus</option>
+            <option value="mp3">MP3</option>
+            <option value="flac">FLAC</option>
+            <option value="ac3">AC3</option>
+            <option value="vorbis">Vorbis</option>
+            <option value="copy">Stream Copy</option>
+          </select>
+        </div>
+        <div>
+          <label>Audio Bitrate</label>
+          <select id="audioBitrateKbps">
+            <option value="96">96 kbps</option>
+            <option value="128" selected>128 kbps</option>
+            <option value="192">192 kbps</option>
+            <option value="256">256 kbps</option>
+            <option value="320">320 kbps</option>
+          </select>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <button class="btn btn-primary" id="convertBtn" disabled>Convert Selected Video(s)</button>
+    <div id="progressSection" class="hidden">
+      <div style="margin-top:12px; font-size:13px; font-weight:600;" id="activeJobLabel">Preparing...</div>
+      <div class="progress-wrap"><div class="progress-bar" id="progressBar"></div></div>
+      <div class="stats">
+        <span id="pctText">0%</span>
+        <span id="speedText">0.0x</span>
+        <span id="etaText">ETA --:--</span>
+      </div>
+      <button class="btn btn-danger" id="cancelBtn">Cancel Conversion</button>
+    </div>
+    <div id="statusLog" class="log"></div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
