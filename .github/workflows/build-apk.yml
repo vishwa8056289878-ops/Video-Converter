@@ -76,14 +76,21 @@ jobs:
 
       - name: Verify APK outputs
         run: |
-          test -s app/build/outputs/apk/debug/app-debug.apk
-          test -s app/build/outputs/apk/release/app-release.apk
+          for dir in app/build/outputs/apk/debug app/build/outputs/apk/release; do
+            apk="$(find "$dir" -maxdepth 1 -name '*.apk' -size +0c | head -n 1)"
+            if [ -z "$apk" ]; then
+              echo "::error::No non-empty APK found in $dir"
+              ls -la "$dir" || true
+              exit 1
+            fi
+            ls -lh "$apk"
+          done
 
       - name: Upload installable debug APK
         uses: actions/upload-artifact@v4
         with:
           name: FastMediaConverter-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 14
 
@@ -91,6 +98,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: FastMediaConverter-release-apk
-          path: app/build/outputs/apk/release/app-release.apk
+          path: app/build/outputs/apk/release/*.apk
           if-no-files-found: error
           retention-days: 14
