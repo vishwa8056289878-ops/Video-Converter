@@ -1,12 +1,12 @@
 plugins {
-    id("com.android.application") version "8.7.3"
+    id("com.android.application") version "8.9.1"
     id("org.jetbrains.kotlin.android") version "2.0.21"
     id("com.chaquo.python") version "17.2.0"
 }
 
 android {
     namespace = "com.fastmedia.converter"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.fastmedia.converter"
