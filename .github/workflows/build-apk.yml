@@ -1,8 +1,10 @@
+
 name: Build FastMedia Converter APK
 
 on:
   push:
-    branches: ["main"]
+    branches:
+      - main
   pull_request:
   workflow_dispatch:
 
@@ -16,56 +18,135 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
 
     steps:
+      # 1. Download repository
       - name: Checkout source
         uses: actions/checkout@v4
 
+      # 2. Configure Java
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "17"
 
-      - name: Install Android SDK packages
+      # 3. Configure Android SDK
+      - name: Install Android SDK
+        shell: bash
         run: |
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses || true
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+          set -e
+
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+
+          yes | "$SDKMANAGER" --licenses || true
+
+          "$SDKMANAGER" \
             "platform-tools" \
             "platforms;android-36" \
             "build-tools;36.0.0"
 
-      - name: Set up Gradle and dependency cache
+      # 4. Install Gradle
+      - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.11.1"
 
-      - name: Verify and stage flat app layout for Gradle
-        working-directory: app
+      # 5. Verify project structure
+      - name: Verify project files
+        shell: bash
         run: |
-          test -f settings.gradle.kts
-          test -f build.gradle.kts
-          test -f AndroidManifest.xml
-          test -f MainActivity.java
-          test -f index.html
-          test -f app.js
-          rm -rf src
-          mkdir -p src/main/java/com/fastmedia/converter src/main/assets
-          cp AndroidManifest.xml src/main/AndroidManifest.xml
-          cp *.java *.kt src/main/java/com/fastmedia/converter/
-          cp index.html app.js src/main/assets/
+          set -e
 
-      - name: Build debug and release APKs
-        working-directory: app
-        run: gradle --no-daemon --stacktrace clean assembleDebug assembleRelease
+          test -f app/settings.gradle.kts
+          test -f app/build.gradle.kts
+          test -f app/gradle.properties
+          test -f app/src/main/AndroidManifest.xml
+          test -f app/src/main/java/com/fastmedia/converter/MainActivity.java
+          test -f app/src/main/assets/index.html
+          test -f .github/workflows/build-apk.yml
 
+          echo "Project structure verified."
+
+      # 6. Build both APKs
+      - name: Build Android APKs
+        shell: bash
+        run: |
+          set -e
+
+          gradle \
+            --project-dir app \
+            --no-daemon \
+            --stacktrace \
+            --console=plain \
+            clean assembleDebug assembleRelease
+
+      # 7. Find and normalize generated APK filenames
+      - name: Locate and prepare APK files
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          echo "Searching generated APK files..."
+
+          find app/build -type f -name "*.apk" -print || true
+
+          DEBUG_APK="$(find app/build/outputs/apk \
+            -type f -name "*.apk" \
+            -path "*/debug/*" \
+            -print -quit 2>/dev/null || true)"
+
+          RELEASE_APK="$(find app/build/outputs/apk \
+            -type f -name "*.apk" \
+            -path "*/release/*" \
+            -print -quit 2>/dev/null || true)"
+
+          if [ -z "$DEBUG_APK" ]; then
+            echo "::error::Debug APK was not generated."
+            find app/build -maxdepth 8 -type f -print || true
+            exit 1
+          fi
+
+          if [ -z "$RELEASE_APK" ]; then
+            echo "::error::Release APK was not generated."
+            exit 1
+          fi
+
+          mkdir -p \
+            app/build/outputs/apk/debug \
+            app/build/outputs/apk/release
+
+          DEBUG_DEST="app/build/outputs/apk/debug/app-debug.apk"
+          RELEASE_DEST="app/build/outputs/apk/release/app-release.apk"
+
+          if [ "$DEBUG_APK" != "$DEBUG_DEST" ]; then
+            cp -f "$DEBUG_APK" "$DEBUG_DEST"
+          fi
+
+          if [ "$RELEASE_APK" != "$RELEASE_DEST" ]; then
+            cp -f "$RELEASE_APK" "$RELEASE_DEST"
+          fi
+
+          echo "APK files prepared successfully."
+
+      # 8. Verify APK files
       - name: Verify APK outputs
+        shell: bash
         run: |
+          set -e
+
           test -s app/build/outputs/apk/debug/app-debug.apk
           test -s app/build/outputs/apk/release/app-release.apk
 
-      - name: Upload installable debug APK
+          echo "Both APK files exist and are non-empty."
+
+          ls -lh \
+            app/build/outputs/apk/debug/app-debug.apk \
+            app/build/outputs/apk/release/app-release.apk
+
+      # 9. Upload debug APK
+      - name: Upload Debug APK
         uses: actions/upload-artifact@v4
         with:
           name: FastMediaConverter-debug-apk
@@ -73,7 +154,8 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-      - name: Upload installable release APK (debug-signed)
+      # 10. Upload release APK
+      - name: Upload Release APK
         uses: actions/upload-artifact@v4
         with:
           name: FastMediaConverter-release-apk
